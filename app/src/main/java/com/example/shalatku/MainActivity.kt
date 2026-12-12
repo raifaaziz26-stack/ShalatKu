@@ -96,7 +96,10 @@ fun ShalatkuApp(
         ) {
             composable<Home> {
                 HomeScreen(
-                    prayers = uiState.prayers,
+                    uiState = uiState,
+                    onLoad = { viewModel.loadPrayers(shouldFail = false) },
+                    onLoadWithError = { viewModel.loadPrayers(shouldFail = true) },
+                    onCancel = viewModel::cancelLoading,
                     selectedDay = uiState.selectedDay,
                     onSelectDay = viewModel::selectDay,
                     modifier = Modifier
