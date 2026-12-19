@@ -2,7 +2,10 @@ package com.example.shalatku
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.shalatku.data.PrayerLogDao
+import com.example.shalatku.data.PrayerLogEntry
 import com.example.shalatku.data.PrayerRepository
+import com.example.shalatku.data.SalatKuSettingsRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -12,8 +15,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.time.LocalDate
 
 class SalatKuViewModel(
+    private val dao: PrayerLogDao,
+    private val settingsRepository: SalatKuSettingsRepository,
     private val repository: PrayerRepository = PrayerRepository()
 ) : ViewModel() {
 
@@ -21,18 +27,45 @@ class SalatKuViewModel(
     val uiState: StateFlow<SalatKuUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private val today: String get() = LocalDate.now().toString()
 
-    fun loadPrayers(shouldFail: Boolean = false) {
+    init {
+        // Tahap 2: Room flow observation
+        viewModelScope.launch {
+            dao.observeByDate(today).collect { entries ->
+                val done = entries.filter { it.isDone }.map { it.prayerName }
+                _uiState.update { it.copy(donePrayers = done) }
+            }
+        }
+
+        // Tahap 3: DataStore flow observation
+        viewModelScope.launch {
+            settingsRepository.roundSize.collect { size ->
+                _uiState.update { it.copy(roundSize = size) }
+            }
+        }
+    }
+
+    fun loadPrayers(shouldFail: Boolean = false, location: Pair<Double, Double>? = null) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
                 coroutineScope {
                     val prayersDeferred = async {
-                        if (shouldFail) repository.getPrayersWithFailure() else repository.getPrayers()
+                        if (shouldFail) {
+                            repository.getPrayersWithFailure()
+                        } else if (location != null) {
+                            repository.getPrayersFromApi(location.first, location.second)
+                        } else {
+                            repository.getPrayers()
+                        }
                     }
                     val reminderDeferred = async { repository.getReminder() }
-                    val qiblaDeferred = async { repository.getQiblaDirection() }
+                    val qiblaDeferred = async {
+                        val loc = location ?: Pair(-7.7956, 110.3695) // Yogyakarta default
+                        repository.getQiblaDirection(loc.first, loc.second)
+                    }
 
                     val prayers = prayersDeferred.await()
                     val reminder = reminderDeferred.await()
@@ -59,18 +92,16 @@ class SalatKuViewModel(
     }
 
     fun togglePrayer(name: String) {
-        _uiState.update { state ->
-            val done = if (name in state.donePrayers) {
-                state.donePrayers - name
-            } else {
-                state.donePrayers + name
-            }
-            state.copy(donePrayers = done)
+        val isCurrentlyDone = _uiState.value.donePrayers.contains(name)
+        viewModelScope.launch {
+            dao.upsert(PrayerLogEntry(prayerName = name, date = today, isDone = !isCurrentlyDone))
         }
     }
 
     fun clearPrayers() {
-        _uiState.update { it.copy(donePrayers = emptyList()) }
+        viewModelScope.launch {
+            dao.clearDate(today)
+        }
     }
 
     fun selectDay(index: Int) {
@@ -94,5 +125,8 @@ class SalatKuViewModel(
 
     fun setRoundSize(size: Int) {
         _uiState.update { it.copy(roundSize = size, tasbihCount = 0) }
+        viewModelScope.launch {
+            settingsRepository.setRoundSize(size)
+        }
     }
 }

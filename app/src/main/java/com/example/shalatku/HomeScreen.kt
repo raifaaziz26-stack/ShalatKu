@@ -7,15 +7,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 @Composable
 fun HomeScreen(
@@ -59,12 +65,24 @@ fun HomeScreen(
         }
 
         uiState.reminder?.let { r ->
-            Text(r, style = MaterialTheme.typography.bodySmall)
+            Text("Reminder: $r", style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
         }
 
-        uiState.qiblaDirection?.let { qibla ->
-            Text("Qibla Direction: $qibla°", style = MaterialTheme.typography.bodySmall)
+        uiState.qiblaDirection?.let { degrees ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Navigation,
+                    contentDescription = "Qibla Direction",
+                    modifier = Modifier
+                        .size(32.dp)
+                        .graphicsLayer { rotationZ = degrees.toFloat() }
+                )
+                Text(
+                    " Qibla Direction: ${degrees.roundToInt()}° from true North",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
             Spacer(Modifier.height(8.dp))
         }
 
