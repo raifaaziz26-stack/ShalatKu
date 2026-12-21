@@ -8,8 +8,10 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
-class SalatKuSettingsRepository(private val context: Context) {
-    val roundSize: Flow<Int> = context.dataStore.data
+class SalatKuSettingsRepository(context: Context) {
+    private val dataStore = context.applicationContext.dataStore
+
+    val roundSize: Flow<Int> = dataStore.data
         .catch { e ->
             if (e is IOException) emit(emptyPreferences()) else throw e
         }
@@ -18,7 +20,7 @@ class SalatKuSettingsRepository(private val context: Context) {
         }
 
     suspend fun setRoundSize(size: Int) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[SalatKuPreferencesKeys.ROUND_SIZE] = size
         }
     }

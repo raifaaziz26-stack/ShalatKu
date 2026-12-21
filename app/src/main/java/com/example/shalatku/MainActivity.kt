@@ -1,5 +1,6 @@
 package com.example.shalatku
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,10 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
@@ -39,23 +40,27 @@ import com.example.shalatku.navigation.Tasbih
 import com.example.shalatku.navigation.Tracker
 import com.example.shalatku.ui.theme.ShalatKuTheme
 
+class SalatKuViewModelFactory(
+    private val context: Context
+) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        val appContext = context.applicationContext
+        val dao = DatabaseProvider.getDatabase(appContext).prayerLogDao()
+        val settingsRepo = SalatKuSettingsRepository(appContext)
+        return SalatKuViewModel(dao, settingsRepo) as T
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             ShalatKuTheme {
-                val context = LocalContext.current.applicationContext
-                val viewModel: SalatKuViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            SalatKuViewModel(
-                                dao = DatabaseProvider.getDatabase(context).prayerLogDao(),
-                                settingsRepository = SalatKuSettingsRepository(context)
-                            )
-                        }
-                    }
-                )
+                val context = LocalContext.current
+                val factory = SalatKuViewModelFactory(context)
+                val viewModel: SalatKuViewModel = viewModel(factory = factory)
                 ShalatkuApp(viewModel = viewModel)
             }
         }
