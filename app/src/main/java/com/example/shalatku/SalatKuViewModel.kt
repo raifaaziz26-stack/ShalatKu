@@ -12,10 +12,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
-import java.time.LocalDate
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class SalatKuViewModel(
     private val dao: PrayerLogDao,
@@ -27,21 +30,33 @@ class SalatKuViewModel(
     val uiState: StateFlow<SalatKuUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
-    private val today: String get() = LocalDate.now().toString()
+    private val today: String get() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
     init {
         // Tahap 2: Room flow observation
         viewModelScope.launch {
-            dao.observeByDate(today).collect { entries ->
-                val done = entries.filter { it.isDone }.map { it.prayerName }
-                _uiState.update { it.copy(donePrayers = done) }
+            try {
+                dao.observeByDate(today)
+                    .catch { e -> e.printStackTrace() }
+                    .collect { entries ->
+                        val done = entries.filter { it.isDone }.map { it.prayerName }
+                        _uiState.update { it.copy(donePrayers = done) }
+                    }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }
 
         // Tahap 3: DataStore flow observation
         viewModelScope.launch {
-            settingsRepository.roundSize.collect { size ->
-                _uiState.update { it.copy(roundSize = size) }
+            try {
+                settingsRepository.roundSize
+                    .catch { e -> e.printStackTrace() }
+                    .collect { size ->
+                        _uiState.update { it.copy(roundSize = size) }
+                    }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }
     }
@@ -82,6 +97,8 @@ class SalatKuViewModel(
                 }
             } catch (e: IOException) {
                 _uiState.update { it.copy(isLoading = false, errorMessage = e.message) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: "Unknown error") }
             }
         }
     }
@@ -94,13 +111,21 @@ class SalatKuViewModel(
     fun togglePrayer(name: String) {
         val isCurrentlyDone = _uiState.value.donePrayers.contains(name)
         viewModelScope.launch {
-            dao.upsert(PrayerLogEntry(prayerName = name, date = today, isDone = !isCurrentlyDone))
+            try {
+                dao.upsert(PrayerLogEntry(prayerName = name, date = today, isDone = !isCurrentlyDone))
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
     fun clearPrayers() {
         viewModelScope.launch {
-            dao.clearDate(today)
+            try {
+                dao.clearDate(today)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
@@ -126,7 +151,11 @@ class SalatKuViewModel(
     fun setRoundSize(size: Int) {
         _uiState.update { it.copy(roundSize = size, tasbihCount = 0) }
         viewModelScope.launch {
-            settingsRepository.setRoundSize(size)
+            try {
+                settingsRepository.setRoundSize(size)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 }

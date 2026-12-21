@@ -9,6 +9,7 @@ object DatabaseProvider {
 
     fun getDatabase(context: Context): SalatKuDatabase = INSTANCE ?: synchronized(this) {
         Room.databaseBuilder(context.applicationContext, SalatKuDatabase::class.java, "salatku-db")
+            .fallbackToDestructiveMigration()
             .build().also { INSTANCE = it }
     }
 }
